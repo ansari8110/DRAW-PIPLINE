@@ -3,7 +3,23 @@ import { useState } from 'react';
 import { useStore } from './store';
 import { shallow } from 'zustand/shallow';
 import Snackbar from "./alerts/Snackbar";
+import { validatePipeline } from './validatePipeline';
 import './scss/submitBtn.css'
+
+// Optional: set REACT_APP_API_URL to check pipelines on a backend instead of in the browser.
+const API_URL = process.env.REACT_APP_API_URL;
+
+const parsePipeline = async (nodes, edges) => {
+    if (!API_URL) return validatePipeline(nodes, edges);
+
+    const response = await fetch(`${API_URL}/pipelines/parse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nodes, edges }),
+    });
+    if (!response.ok) throw new Error('Failed to parse pipeline');
+    return response.json();
+};
 
 const selector = (state) => ({
     nodes: state.nodes,
@@ -17,25 +33,23 @@ export const SubmitButton = () => {
     
 
     const showSnackbar = (message, type) => {
-        setSnackbar({ show: true, message, type });
+        // A new id restarts the snackbar, so the same message can show again.
+        setSnackbar({ id: Date.now(), show: true, message, type });
         // setTimeout(() => setSnackbar({ show: false, message: '', type: '' , duration: 1000000}));
     };
 
     const handleSubmit = async () => {
         setLoading(true); // Start loading
         try {
-            const response = await fetch('http://localhost:8000/pipelines/parse', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ nodes, edges }),
-            });
+            const result = await parsePipeline(nodes, edges);
 
-            if (!response.ok) throw new Error('Failed to parse pipeline');
-
-            const result = await response.json();
-            
             // Success Message
-            showSnackbar( `Success! Nodes: ${result.num_nodes}, Edges: ${result.num_edges}, DAG: ${result.is_dag ? 'Yes' : 'No'}`, 'success');
+            const counts = `Nodes: ${result.num_nodes}, Edges: ${result.num_edges}`;
+            if (result.is_dag) {
+                showSnackbar(`Valid pipeline! ${counts}, DAG: Yes`, 'success');
+            } else {
+                showSnackbar(`This pipeline has a loop. ${counts}, DAG: No`, 'error');
+            }
         } catch (error) {
             // Error Message
             showSnackbar("Error: Could not connect to the backend server.", "error");
@@ -55,7 +69,7 @@ export const SubmitButton = () => {
                 {loading ? 'Processing...' : 'Submit'}
             </button>
 
-            <Snackbar show={snackbar.show} message={snackbar.message} type={snackbar.type} />
+            <Snackbar key={snackbar.id} show={snackbar.show} message={snackbar.message} type={snackbar.type} />
         </div>
     );
 };

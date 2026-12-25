@@ -1,14 +1,16 @@
 # DRAW-PIPLINE: Visual AI Pipeline Builder
 
-Build AI workflows by dragging blocks onto a canvas and wiring them together, the way tools like n8n and LangFlow work. Drop in an **Input**, connect it to a **Prompt** and an **LLM**, add a **Condition**, and send the result to an **Output**. One click sends the whole pipeline to the backend, which checks it and reports whether it is a valid DAG (no loops).
+Build AI workflows by dragging blocks onto a canvas and wiring them together, the way tools like n8n and LangFlow work. Drop in an **Input**, connect it to a **Prompt** and an **LLM**, add a **Condition**, and send the result to an **Output**. One click checks the whole pipeline and tells you whether it is valid or has a loop.
+
+![An AI pipeline with input, prompt, LLM, condition, Slack and output nodes, checked as valid](docs/screenshots/pipeline.jpg)
 
 ## Features
 
-- **10 node types:** Input, Text, Prompt, LLM, Condition, File, Integration, Note, Output and a shared base node that makes adding new types quick
+- **9 node types:** Input, Text, Prompt, LLM, Condition, File, Slack, Note and Output, all built on one shared base node that makes adding new types quick
 - **Drag and drop** from a toolbar onto an infinite canvas with zoom, pan and a mini-map (React Flow)
 - **Animated, arrowed connections** between node handles, plus one-click delete for any node and its edges
 - **Central state with Zustand:** nodes, edges, IDs and field values live in one small store
-- **Pipeline validation:** Submit posts `{ nodes, edges }` to `POST /pipelines/parse` and shows the node count, edge count and DAG check in a snackbar
+- **Pipeline validation:** Submit counts the nodes and edges and finds loops with Kahn's algorithm, right in the browser, with unit tests
 - **Bootstrap UI** with Bootstrap Icons and clean, reusable node components
 
 ## Tech stack
@@ -24,7 +26,8 @@ src/
 ├── draggableNode.js   # A single draggable palette item
 ├── ui.js              # React Flow canvas, drop handling, node type map
 ├── store.js           # Zustand store: nodes, edges, IDs, field updates
-├── submit.js          # Sends the pipeline to the backend and shows the result
+├── submit.js          # Checks the pipeline and shows the result
+├── validatePipeline.js # Node and edge counts, loop check (Kahn's algorithm)
 ├── nodes/             # One file per node type, all built on commonBaseNode.js
 └── alerts/            # Snackbar notifications
 ```
@@ -34,9 +37,10 @@ src/
 ```bash
 npm install
 npm start          # http://localhost:3000
+npm test           # loop check tests
 ```
 
-The Submit button expects a backend at `http://localhost:8000/pipelines/parse` that returns `{ num_nodes, num_edges, is_dag }`.
+No backend is needed. To check pipelines on your own server instead, set `REACT_APP_API_URL` (for example `http://localhost:8000`). Submit then sends `{ nodes, edges }` to `POST /pipelines/parse` and expects `{ num_nodes, num_edges, is_dag }` back.
 
 ## What I learned
 
